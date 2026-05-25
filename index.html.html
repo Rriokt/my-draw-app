@@ -21,7 +21,7 @@
             border-radius: 24px;
             padding: 30px 25px;
             width: 100%;
-            max-width: 500px;
+            max-width: 520px;
             box-shadow: 0 20px 40px rgba(0,0,0,0.4);
             border: 1px solid rgba(255,255,255,0.15);
         }
@@ -35,24 +35,24 @@
             text-shadow: 0 2px 10px rgba(0,0,0,0.3);
         }
         .input-group {
-            margin-bottom: 20px;
+            margin-bottom: 18px;
         }
         label {
             display: block;
             color: #c8b6ff;
-            margin-bottom: 8px;
+            margin-bottom: 6px;
             font-weight: 500;
-            font-size: 0.95rem;
+            font-size: 0.9rem;
             letter-spacing: 0.5px;
         }
         input, textarea, select {
             width: 100%;
-            padding: 14px 18px;
-            border-radius: 16px;
+            padding: 12px 15px;
+            border-radius: 14px;
             border: none;
             background: rgba(255,255,255,0.08);
             color: #fff;
-            font-size: 1rem;
+            font-size: 0.95rem;
             backdrop-filter: blur(5px);
             border: 1px solid rgba(255,255,255,0.15);
             transition: all 0.2s;
@@ -60,22 +60,29 @@
         }
         textarea {
             resize: vertical;
-            min-height: 80px;
+            min-height: 70px;
         }
         input:focus, textarea:focus, select:focus {
             border-color: #8b5cf6;
             box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.3);
             background: rgba(255,255,255,0.12);
         }
+        select {
+            appearance: none;
+            background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3e%3cpath d='M7 10l5 5 5-5z'/%3e%3c/svg%3e");
+            background-repeat: no-repeat;
+            background-position: right 12px center;
+            background-size: 18px;
+        }
         button {
             width: 100%;
-            padding: 16px;
+            padding: 15px;
             background: linear-gradient(135deg, #8b5cf6, #6d28d9);
             color: white;
             font-weight: bold;
             font-size: 1.2rem;
             border: none;
-            border-radius: 20px;
+            border-radius: 18px;
             cursor: pointer;
             transition: transform 0.1s, box-shadow 0.2s;
             letter-spacing: 1px;
@@ -114,6 +121,26 @@
             margin-top: 20px;
             font-style: italic;
         }
+        .note {
+            font-size: 0.75rem;
+            color: #aaa;
+            margin-top: 4px;
+        }
+        .hidden {
+            display: none;
+        }
+        /* 复选框样式 */
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 8px;
+        }
+        .checkbox-group input[type="checkbox"] {
+            width: auto;
+            transform: scale(1.2);
+            accent-color: #8b5cf6;
+        }
     </style>
 </head>
 <body>
@@ -122,11 +149,16 @@
         <div class="input-group">
             <label>🔑 API 密钥</label>
             <input type="password" id="apiKey" placeholder="粘贴你的派欧云 API Key">
-            <div style="font-size:0.75rem; color:#aaa; margin-top:5px;">密钥只保存在你的手机里，不上传</div>
+            <div class="note">密钥仅保存在你的手机里，不上传</div>
         </div>
         <div class="input-group">
             <label>🖼️ 画面描述</label>
             <textarea id="prompt" placeholder="例如：一只在月光下的白猫，宫崎骏风格"></textarea>
+        </div>
+        <div class="input-group">
+            <label>🖼️ 参考图片链接（图生图，可选）</label>
+            <input type="text" id="imageUrl" placeholder="https://... 留空则为纯文生图">
+            <div class="note">需要是公开可直接访问的图片地址</div>
         </div>
         <div class="input-group">
             <label>📐 尺寸</label>
@@ -136,24 +168,66 @@
                 <option value="1024x768">4:3 横屏 (1024x768)</option>
             </select>
         </div>
+        <div class="input-group">
+            <label>💧 添加水印</label>
+            <div class="checkbox-group">
+                <input type="checkbox" id="watermark">
+                <span style="color:#ddd; font-size:0.9rem;">开启后图片右下角会有派欧云水印</span>
+            </div>
+        </div>
+        <div class="input-group">
+            <label>🧠 提示词优化模式</label>
+            <select id="optimizeMode">
+                <option value="none">不优化（使用原始描述）</option>
+                <option value="auto">自动优化（推荐）</option>
+            </select>
+            <div class="note">自动优化会帮你丰富画面细节</div>
+        </div>
+        <div class="input-group">
+            <label>🎞️ 连续生成模式</label>
+            <select id="sequentialMode">
+                <option value="disable">关闭（只生成一张）</option>
+                <option value="enable">开启（一次生成多张）</option>
+            </select>
+        </div>
+        <div class="input-group" id="maxImagesGroup" style="display:none;">
+            <label>🔢 生成数量</label>
+            <input type="number" id="maxImages" value="2" min="2" max="10" step="1">
+            <div class="note">同时生成 2～10 张不同图片</div>
+        </div>
         <button id="generateBtn" onclick="generate()">🎨 开始生成</button>
         <div id="result" class="result"></div>
     </div>
 
     <script>
-        // 记住 API Key（本地存储，不会上传）
+        // 本地存储 API Key
         const keyInput = document.getElementById('apiKey');
         const savedKey = localStorage.getItem('ppio_api_key');
         if (savedKey) keyInput.value = savedKey;
-
         keyInput.addEventListener('change', () => {
             localStorage.setItem('ppio_api_key', keyInput.value);
+        });
+
+        // 显示/隐藏连续生成数量
+        const sequentialMode = document.getElementById('sequentialMode');
+        const maxImagesGroup = document.getElementById('maxImagesGroup');
+        sequentialMode.addEventListener('change', function() {
+            if (this.value === 'enable') {
+                maxImagesGroup.style.display = 'block';
+            } else {
+                maxImagesGroup.style.display = 'none';
+            }
         });
 
         async function generate() {
             const apiKey = keyInput.value.trim();
             const prompt = document.getElementById('prompt').value.trim();
+            const imageUrl = document.getElementById('imageUrl').value.trim();
             const size = document.getElementById('size').value;
+            const watermark = document.getElementById('watermark').checked;
+            const optimizeMode = document.getElementById('optimizeMode').value;
+            const sequentialMode = document.getElementById('sequentialMode').value;
+            const maxImages = parseInt(document.getElementById('maxImages').value) || 2;
             const resultDiv = document.getElementById('result');
             const btn = document.getElementById('generateBtn');
 
@@ -170,6 +244,33 @@
             btn.textContent = '生成中...';
             resultDiv.innerHTML = '<div class="loading">🎨 AI 正在绘制，请稍候...</div>';
 
+            // 构建请求体
+            const payload = {
+                prompt: prompt,
+                size: size,
+                watermark: watermark
+            };
+
+            // 图生图：如果填写了图片链接
+            if (imageUrl) {
+                payload.image = [{ url: imageUrl }];
+            }
+
+            // 提示词优化
+            if (optimizeMode !== 'none') {
+                payload.optimize_prompt_options = {
+                    mode: optimizeMode
+                };
+            }
+
+            // 连续生成模式
+            if (sequentialMode === 'enable') {
+                payload.sequential_image_generation = 'enable';
+                payload.sequential_image_generation_options = {
+                    max_images: maxImages
+                };
+            }
+
             try {
                 const response = await fetch('https://api.ppio.com/v3/seedream-4.5', {
                     method: 'POST',
@@ -177,23 +278,32 @@
                         'Content-Type': 'application/json',
                         'Authorization': `Bearer ${apiKey}`
                     },
-                    body: JSON.stringify({
-                        prompt: prompt,
-                        size: size,
-                        watermark: false
-                    })
+                    body: JSON.stringify(payload)
                 });
 
                 const data = await response.json();
                 console.log('返回数据:', data);
 
-                // 尝试多种可能的图片字段
-                let imageUrl = data?.image_url || data?.url || data?.data?.image_url || data?.data?.url || data?.output?.image_url;
+                // 处理返回（可能是单张图片，也可能是图片数组）
+                let imageUrlList = [];
 
-                if (imageUrl) {
-                    resultDiv.innerHTML = `<img src="${imageUrl}" alt="AI 生成图片">`;
+                // 尝试多种可能的字段
+                if (Array.isArray(data.images)) {
+                    imageUrlList = data.images.map(img => img.url || img.image_url).filter(Boolean);
+                } else if (Array.isArray(data.data?.images)) {
+                    imageUrlList = data.data.images.map(img => img.url || img.image_url).filter(Boolean);
+                } else {
+                    const single = data?.image_url || data?.url || data?.data?.image_url || data?.data?.url;
+                    if (single) imageUrlList = [single];
+                }
+
+                if (imageUrlList.length > 0) {
+                    let html = '';
+                    imageUrlList.forEach((url, idx) => {
+                        html += `<img src="${url}" alt="生成图片 ${idx+1}" style="margin-bottom:15px;"><br>`;
+                    });
+                    resultDiv.innerHTML = html;
                 } else if (data?.task_id) {
-                    // 如果返回的是任务ID，可能需要轮询（此处简单提示）
                     resultDiv.innerHTML = `<div class="error">任务已提交（ID: ${data.task_id}），本Demo暂不支持异步查询，请稍后重试或联系开发者</div>`;
                 } else {
                     resultDiv.innerHTML = `<div class="error">❌ 未找到图片地址，服务器返回：${JSON.stringify(data)}</div>`;
