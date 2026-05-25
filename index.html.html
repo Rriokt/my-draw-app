@@ -248,7 +248,6 @@
             // 处理参考图数组
             let imageArray = [];
             if (imageUrlStr) {
-                // 用逗号分隔，去除空白
                 imageArray = imageUrlStr.split(',').map(s => s.trim()).filter(s => s);
                 if (imageArray.length > 14) {
                     resultDiv.innerHTML = '<div class="error">参考图最多14张，你输入了 ' + imageArray.length + ' 张</div>';
@@ -309,12 +308,18 @@
                 const data = await response.json();
                 console.log('返回数据:', data);
 
-                // 提取图片（兼容不同返回结构）
+                // 提取图片（兼容字符串数组和对象数组）
                 let imageUrlList = [];
                 if (Array.isArray(data.images)) {
-                    imageUrlList = data.images.map(img => img.url || img.image_url).filter(Boolean);
+                    imageUrlList = data.images.map(img => {
+                        if (typeof img === 'string') return img;
+                        return img.url || img.image_url;
+                    }).filter(Boolean);
                 } else if (Array.isArray(data.data?.images)) {
-                    imageUrlList = data.data.images.map(img => img.url || img.image_url).filter(Boolean);
+                    imageUrlList = data.data.images.map(img => {
+                        if (typeof img === 'string') return img;
+                        return img.url || img.image_url;
+                    }).filter(Boolean);
                 } else {
                     const single = data?.image_url || data?.url || data?.data?.image_url || data?.data?.url;
                     if (single) imageUrlList = [single];
