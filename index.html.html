@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
-    <title>AI 绘画神器 · Seedream 4.5</title>
+    <title>AI 绘画神器 · Seedream 4.5 高清版</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
@@ -107,6 +107,7 @@
             border-radius: 20px;
             box-shadow: 0 15px 30px rgba(0,0,0,0.6);
             border: 2px solid rgba(255,255,255,0.2);
+            margin-bottom: 15px;
         }
         .error {
             color: #ff8a8a;
@@ -126,10 +127,6 @@
             color: #aaa;
             margin-top: 4px;
         }
-        .hidden {
-            display: none;
-        }
-        /* 复选框样式 */
         .checkbox-group {
             display: flex;
             align-items: center;
@@ -141,11 +138,14 @@
             transform: scale(1.2);
             accent-color: #8b5cf6;
         }
+        .hidden {
+            display: none;
+        }
     </style>
 </head>
 <body>
     <div class="container">
-        <h1>✨ AI 绘画</h1>
+        <h1>✨ AI 绘画 · 高清版</h1>
         <div class="input-group">
             <label>🔑 API 密钥</label>
             <input type="password" id="apiKey" placeholder="粘贴你的派欧云 API Key">
@@ -153,47 +153,51 @@
         </div>
         <div class="input-group">
             <label>🖼️ 画面描述</label>
-            <textarea id="prompt" placeholder="例如：一只在月光下的白猫，宫崎骏风格"></textarea>
+            <textarea id="prompt" placeholder="例如：一只在月光下的白猫，宫崎骏风格（支持中英文，限300汉字）"></textarea>
         </div>
         <div class="input-group">
             <label>🖼️ 参考图片链接（图生图，可选）</label>
-            <input type="text" id="imageUrl" placeholder="https://... 留空则为纯文生图">
-            <div class="note">需要是公开可直接访问的图片地址</div>
+            <input type="text" id="imageUrl" placeholder="多个链接用英文逗号分隔，最多14张">
+            <div class="note">支持 jpg/png/webp 等，需公开可访问</div>
         </div>
         <div class="input-group">
-            <label>📐 尺寸</label>
+            <label>📐 输出尺寸（高清）</label>
             <select id="size">
-                <option value="1024x1024">1:1 方形 (1024x1024)</option>
-                <option value="768x1024">3:4 竖屏 (768x1024)</option>
-                <option value="1024x768">4:3 横屏 (1024x768)</option>
+                <option value="2048x2048">1:1 方形 (2048x2048)</option>
+                <option value="2304x1728">4:3 横屏 (2304x1728)</option>
+                <option value="1728x2304">3:4 竖屏 (1728x2304)</option>
+                <option value="2688x1536">16:9 宽屏 (2688x1536)</option>
+                <option value="1536x2688">9:16 竖屏 (1536x2688)</option>
+                <option value="2K">2K 超清</option>
+                <option value="4K">4K 超高清</option>
             </select>
+            <div class="note">所有尺寸均符合官方像素要求（≥368万像素）</div>
         </div>
         <div class="input-group">
             <label>💧 添加水印</label>
             <div class="checkbox-group">
                 <input type="checkbox" id="watermark">
-                <span style="color:#ddd; font-size:0.9rem;">开启后图片右下角会有派欧云水印</span>
+                <span style="color:#ddd; font-size:0.9rem;">默认不加水印（勾选后图片右下角会有水印）</span>
             </div>
         </div>
         <div class="input-group">
-            <label>🧠 提示词优化模式</label>
-            <select id="optimizeMode">
-                <option value="none">不优化（使用原始描述）</option>
-                <option value="auto">自动优化（推荐）</option>
-            </select>
-            <div class="note">自动优化会帮你丰富画面细节</div>
+            <label>🧠 提示词优化</label>
+            <div class="checkbox-group">
+                <input type="checkbox" id="optimizePrompt">
+                <span style="color:#ddd; font-size:0.9rem;">开启后将使用 Standard 模式自动丰富细节</span>
+            </div>
         </div>
         <div class="input-group">
-            <label>🎞️ 连续生成模式</label>
+            <label>🎞️ 组图模式</label>
             <select id="sequentialMode">
-                <option value="disable">关闭（只生成一张）</option>
-                <option value="enable">开启（一次生成多张）</option>
+                <option value="disabled">关闭（只生成一张）</option>
+                <option value="auto">自动模式（可生成多张）</option>
             </select>
         </div>
         <div class="input-group" id="maxImagesGroup" style="display:none;">
             <label>🔢 生成数量</label>
-            <input type="number" id="maxImages" value="2" min="2" max="10" step="1">
-            <div class="note">同时生成 2～10 张不同图片</div>
+            <input type="number" id="maxImages" value="2" min="1" max="15" step="1">
+            <div class="note" id="imageLimitNote">参考图数量 + 生成数量 ≤ 15</div>
         </div>
         <button id="generateBtn" onclick="generate()">🎨 开始生成</button>
         <div id="result" class="result"></div>
@@ -208,11 +212,11 @@
             localStorage.setItem('ppio_api_key', keyInput.value);
         });
 
-        // 显示/隐藏连续生成数量
+        // 显示/隐藏生成数量设置
         const sequentialMode = document.getElementById('sequentialMode');
         const maxImagesGroup = document.getElementById('maxImagesGroup');
         sequentialMode.addEventListener('change', function() {
-            if (this.value === 'enable') {
+            if (this.value === 'auto') {
                 maxImagesGroup.style.display = 'block';
             } else {
                 maxImagesGroup.style.display = 'none';
@@ -222,15 +226,16 @@
         async function generate() {
             const apiKey = keyInput.value.trim();
             const prompt = document.getElementById('prompt').value.trim();
-            const imageUrl = document.getElementById('imageUrl').value.trim();
+            const imageUrlStr = document.getElementById('imageUrl').value.trim();
             const size = document.getElementById('size').value;
             const watermark = document.getElementById('watermark').checked;
-            const optimizeMode = document.getElementById('optimizeMode').value;
-            const sequentialMode = document.getElementById('sequentialMode').value;
+            const optimizePrompt = document.getElementById('optimizePrompt').checked;
+            const sequentialModeVal = document.getElementById('sequentialMode').value;
             const maxImages = parseInt(document.getElementById('maxImages').value) || 2;
             const resultDiv = document.getElementById('result');
             const btn = document.getElementById('generateBtn');
 
+            // 基础校验
             if (!apiKey) {
                 resultDiv.innerHTML = '<div class="error">请先填写 API 密钥</div>';
                 return;
@@ -238,6 +243,26 @@
             if (!prompt) {
                 resultDiv.innerHTML = '<div class="error">请输入画面描述</div>';
                 return;
+            }
+
+            // 处理参考图数组
+            let imageArray = [];
+            if (imageUrlStr) {
+                // 用逗号分隔，去除空白
+                imageArray = imageUrlStr.split(',').map(s => s.trim()).filter(s => s);
+                if (imageArray.length > 14) {
+                    resultDiv.innerHTML = '<div class="error">参考图最多14张，你输入了 ' + imageArray.length + ' 张</div>';
+                    return;
+                }
+            }
+
+            // 组图数量校验
+            if (sequentialModeVal === 'auto') {
+                const total = imageArray.length + maxImages;
+                if (total > 15) {
+                    resultDiv.innerHTML = `<div class="error">参考图(${imageArray.length}) + 生成数量(${maxImages}) = ${total}，超过上限15张。请减少参考图或生成数量。</div>`;
+                    return;
+                }
             }
 
             btn.disabled = true;
@@ -251,21 +276,21 @@
                 watermark: watermark
             };
 
-            // 图生图：如果填写了图片链接
-            if (imageUrl) {
-                payload.image = [{ url: imageUrl }];
+            // 图生图
+            if (imageArray.length > 0) {
+                payload.image = imageArray;
             }
 
             // 提示词优化
-            if (optimizeMode !== 'none') {
+            if (optimizePrompt) {
                 payload.optimize_prompt_options = {
-                    mode: optimizeMode
+                    mode: "standard"
                 };
             }
 
-            // 连续生成模式
-            if (sequentialMode === 'enable') {
-                payload.sequential_image_generation = 'enable';
+            // 组图模式
+            payload.sequential_image_generation = sequentialModeVal;
+            if (sequentialModeVal === 'auto') {
                 payload.sequential_image_generation_options = {
                     max_images: maxImages
                 };
@@ -284,10 +309,8 @@
                 const data = await response.json();
                 console.log('返回数据:', data);
 
-                // 处理返回（可能是单张图片，也可能是图片数组）
+                // 提取图片（兼容不同返回结构）
                 let imageUrlList = [];
-
-                // 尝试多种可能的字段
                 if (Array.isArray(data.images)) {
                     imageUrlList = data.images.map(img => img.url || img.image_url).filter(Boolean);
                 } else if (Array.isArray(data.data?.images)) {
@@ -300,7 +323,7 @@
                 if (imageUrlList.length > 0) {
                     let html = '';
                     imageUrlList.forEach((url, idx) => {
-                        html += `<img src="${url}" alt="生成图片 ${idx+1}" style="margin-bottom:15px;"><br>`;
+                        html += `<img src="${url}" alt="生成图片 ${idx+1}"><br>`;
                     });
                     resultDiv.innerHTML = html;
                 } else if (data?.task_id) {
